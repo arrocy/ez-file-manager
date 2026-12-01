@@ -6,7 +6,7 @@
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
     <div>
         <h1 class="h3 fw-bold mb-1">@lang('File Manager')</h1>
-        <p class="text-body-secondary mb-0">@lang('Storage size') {{ short_num($totalStorageUsed) }} @lang('of') {{ short_num($maxStorageAllowed) }} @lang('used')</p>
+        <p class="text-body-secondary mb-0">@lang('Storage size') {{ short_num($totalStorageUsed) }} @lang('of') {{ short_num($maxStorageLimit) }} @lang('used')</p>
     </div>
 </div>
 

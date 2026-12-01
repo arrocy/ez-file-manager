@@ -15,16 +15,33 @@ class FileManagerController extends Controller
 {
     public function index(Request $request): View
     {
-        $maxStorageAllowed = 50_000_000; // 50 MB limit
-
         $validated = $request->validate([
             'path' => ['nullable', 'string'],
             'search' => ['nullable', 'string'],
         ]);
+
         $path = $this->safePath($validated['path'] ?? '');
         $disk = Storage::disk('public');
         $totalStorageUsed = collect($disk->allFiles((string) auth()->id()))
             ->sum(fn (string $file): int => $disk->size($file));
+
+        $maxStorageLimit = config('file-manager.max_storage_limit', 0);
+
+        if (class_exists(\Arrocy\Saas\SaasServiceProvider::class)) {
+            $subscription = \Arrocy\Saas\Models\Subscription::where('user_id', auth()->id())
+                ->whereIn('status', ['active', 'trialing'])
+                ->latest('ends_at')
+                ->first();
+            if ($subscription && method_exists($subscription, 'pricing')) {
+                $pricing = $subscription->pricing;
+                if ($pricing && isset($pricing->features['max_storage_limit'])) {
+                    $maxStorageLimit = $pricing->features['max_storage_limit'];
+                }
+            }
+        }
+
+        $allowUpload = $totalStorageUsed < $maxStorageLimit;
+
         $directory = $this->fullPath($path);
         $search = trim($validated['search'] ?? '');
 
@@ -52,8 +69,6 @@ class FileManagerController extends Controller
             $files = $files->filter($matches)->values();
         }
 
-        $allowUpload = $totalStorageUsed < $maxStorageAllowed;
-
         return view('file-manager::index', [
             'path' => $path,
             'directories' => $directories,
@@ -61,7 +76,7 @@ class FileManagerController extends Controller
             'search' => $search,
             'allowUpload' => $allowUpload,
             'totalStorageUsed' => $totalStorageUsed,
-            'maxStorageAllowed' => $maxStorageAllowed,
+            'maxStorageLimit' => $maxStorageLimit,
         ]);
     }
 
@@ -94,6 +109,28 @@ class FileManagerController extends Controller
 
         $directory = $this->safePath($validated['path'] ?? '');
         $disk = Storage::disk('public');
+        $totalStorageUsed = collect($disk->allFiles((string) auth()->id()))
+            ->sum(fn (string $file): int => $disk->size($file));
+
+        $maxStorageLimit = config('file-manager.max_storage_limit', 0);
+
+        if (class_exists(\Arrocy\Saas\SaasServiceProvider::class)) {
+            $subscription = \Arrocy\Saas\Models\Subscription::where('user_id', auth()->id())
+                ->whereIn('status', ['active', 'trialing'])
+                ->latest('ends_at')
+                ->first();
+            if ($subscription && method_exists($subscription, 'pricing')) {
+                $pricing = $subscription->pricing;
+                if ($pricing && isset($pricing->features['max_storage_limit'])) {
+                    $maxStorageLimit = $pricing->features['max_storage_limit'];
+                }
+            }
+        }
+
+        if ($totalStorageUsed >= $maxStorageLimit) {
+            return to_route('file-manager.index', ['path' => $directory])->with('error', __('Storage limit exceeded. Cannot upload more files.'));
+        }
+
         $fullDirectory = $this->fullPath($directory);
 
         foreach ($request->file('files', []) as $file) {

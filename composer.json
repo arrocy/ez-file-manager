@@ -1,0 +1,22 @@
+{
+    "name": "arrocy/ez-file-manager",
+    "type": "library",
+    "description": "File manager plugin for arrocy/ez-dashboard ecosystem.",
+    "license": "GPL-2.0-or-later",
+    "autoload": {
+        "psr-4": {
+            "Arrocy\\FileManager\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Arrocy\\FileManager\\FileManagerServiceProvider"
+            ]
+        }
+    },
+    "require": {
+        "php": "^8.3",
+        "illuminate/support": "^13.0"
+    }
+}

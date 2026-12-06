@@ -15,6 +15,9 @@ class FileManagerController extends Controller
 {
     public function index(Request $request): View
     {
+        \Helper::checkEnJson([base_path('arrocy/ez-file-manager/src'), base_path('arrocy/ez-file-manager/resources')], 'ez-file-manager');
+        \Helper::checkBrowserLang($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '');
+
         $validated = $request->validate([
             'path' => ['nullable', 'string'],
             'search' => ['nullable', 'string'],

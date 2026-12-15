@@ -3,6 +3,8 @@
 namespace Arrocy\FileManager\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use Arrocy\Order\Models\Order;
+use Arrocy\Order\OrderServiceProvider;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -23,27 +25,24 @@ class FileManagerController extends Controller
             'search' => ['nullable', 'string'],
         ]);
 
+        $userId = $request->user()->getAuthIdentifier();
         $path = $this->safePath($validated['path'] ?? '');
         $disk = Storage::disk('public');
-        $totalStorageUsed = collect($disk->allFiles((string) auth()->id()))
+        $totalStorageUsed = collect($disk->allFiles((string) $userId))
             ->sum(fn (string $file): int => $disk->size($file));
 
-        $maxStorageLimit = config('file-manager.max_storage_limit', 0);
+        $maxStorage = config('file-manager.max_storage', 0);
 
-        if (class_exists(\Arrocy\Saas\SaasServiceProvider::class)) {
-            $subscription = \Arrocy\Saas\Models\Subscription::where('user_id', auth()->id())
-                ->whereIn('status', ['active', 'trialing'])
-                ->latest('ends_at')
+        if (class_exists(OrderServiceProvider::class)) {
+            $order = Order::where('user_id', $userId)
+                ->where('status', 'paid')
+                ->latest()
                 ->first();
-            if ($subscription && method_exists($subscription, 'pricing')) {
-                $pricing = $subscription->pricing;
-                if ($pricing && isset($pricing->features['max_storage_limit'])) {
-                    $maxStorageLimit = $pricing->features['max_storage_limit'];
-                }
-            }
+
+            $maxStorage = $order->data['max_storage'] ?? 5000000;
         }
 
-        $allowUpload = $totalStorageUsed < $maxStorageLimit;
+        $allowUpload = $totalStorageUsed < $maxStorage;
 
         $directory = $this->fullPath($path);
         $search = trim($validated['search'] ?? '');
@@ -79,7 +78,7 @@ class FileManagerController extends Controller
             'search' => $search,
             'allowUpload' => $allowUpload,
             'totalStorageUsed' => $totalStorageUsed,
-            'maxStorageLimit' => $maxStorageLimit,
+            'maxStorage' => $maxStorage,
         ]);
     }
 
@@ -110,27 +109,29 @@ class FileManagerController extends Controller
             ],
         ]);
 
+        $userId = $request->user()->getAuthIdentifier();
         $directory = $this->safePath($validated['path'] ?? '');
         $disk = Storage::disk('public');
-        $totalStorageUsed = collect($disk->allFiles((string) auth()->id()))
+        $totalStorageUsed = collect($disk->allFiles((string) $userId))
             ->sum(fn (string $file): int => $disk->size($file));
 
-        $maxStorageLimit = config('file-manager.max_storage_limit', 0);
+        $maxStorage = config('file-manager.max_storage', 0);
 
-        if (class_exists(\Arrocy\Saas\SaasServiceProvider::class)) {
-            $subscription = \Arrocy\Saas\Models\Subscription::where('user_id', auth()->id())
-                ->whereIn('status', ['active', 'trialing'])
+        if (class_exists(OrderServiceProvider::class)) {
+            $order = Order::where('user_id', $userId)
+                ->where('status', 'paid')
                 ->latest('ends_at')
                 ->first();
-            if ($subscription && method_exists($subscription, 'pricing')) {
-                $pricing = $subscription->pricing;
-                if ($pricing && isset($pricing->features['max_storage_limit'])) {
-                    $maxStorageLimit = $pricing->features['max_storage_limit'];
+
+            if ($order && method_exists($order, 'product')) {
+                $product = $order->product;
+                if ($product && isset($product->data['max_storage'])) {
+                    $maxStorage = $product->data['max_storage'];
                 }
             }
         }
 
-        if ($totalStorageUsed >= $maxStorageLimit) {
+        if ($totalStorageUsed >= $maxStorage) {
             return to_route('file-manager.index', ['path' => $directory])->with('error', __('Storage limit exceeded. Cannot upload more files.'));
         }
 

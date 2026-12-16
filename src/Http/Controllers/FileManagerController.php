@@ -39,7 +39,7 @@ class FileManagerController extends Controller
                 ->latest()
                 ->first();
 
-            $maxStorage = data_get($order->data, 'features.max_storage', 5000000);
+            $maxStorage = data_get($order->data, 'max_storage', 5000000);
         }
 
         $allowUpload = $totalStorageUsed < $maxStorage;

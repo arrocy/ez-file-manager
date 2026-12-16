@@ -39,7 +39,7 @@ class FileManagerController extends Controller
                 ->latest()
                 ->first();
 
-            $maxStorage = $order->data['max_storage'] ?? 5000000;
+            $maxStorage = data_get($order->data, 'features.max_storage', 5000000);
         }
 
         $allowUpload = $totalStorageUsed < $maxStorage;
@@ -125,8 +125,8 @@ class FileManagerController extends Controller
 
             if ($order && method_exists($order, 'product')) {
                 $product = $order->product;
-                if ($product && isset($product->data['max_storage'])) {
-                    $maxStorage = $product->data['max_storage'];
+                if ($product && !empty(data_get($product->data, 'features.max_storage', 0))) {
+                    $maxStorage = data_get($product->data, 'features.max_storage', 0);
                 }
             }
         }
